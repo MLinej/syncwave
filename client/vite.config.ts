@@ -26,6 +26,7 @@ export default defineConfig(({ mode }) => {
       minify: !emitSourcemaps,
     },
     plugins: [
+      legalPagesDev(),
       react(),
       tailwindcss(),
       figmaSiteConfiguration(siteConfiguration),
@@ -375,6 +376,21 @@ function figmaMakeKitPlugin(options: { storiesGlob: string | string[] }): Plugin
         } catch (err) {
           next(err as Error)
         }
+      })
+    },
+  }
+}
+
+/** Dev-only: serve /privacy and /terms like Vercel's cleanUrls does in production. */
+function legalPagesDev(): Plugin {
+  return {
+    name: 'syncwave-legal-pages-dev',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        const path = req.url?.split('?')[0]
+        if (path === '/privacy' || path === '/terms') req.url = `${path}.html`
+        next()
       })
     },
   }

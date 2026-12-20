@@ -186,6 +186,15 @@ export default function Landing() {
             </div>
           </section>
         </main>
+
+        <footer className="flex justify-center gap-4 pt-2 pb-6 text-sm text-faint lg:justify-start">
+          <a className="hover:text-ink" href="/privacy">
+            Privacy Policy
+          </a>
+          <a className="hover:text-ink" href="/terms">
+            Terms of Service
+          </a>
+        </footer>
       </div>
     </div>
   );

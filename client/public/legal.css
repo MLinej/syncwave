@@ -1,0 +1,83 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600&display=swap');
+
+/* Shared styling for the static legal pages (privacy, terms). */
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #0a0a0c;
+  color: rgb(255 255 255 / 0.86);
+  font: 16px/1.7 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: max(32px, env(safe-area-inset-top)) 24px max(48px, env(safe-area-inset-bottom));
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+h1 {
+  margin: 40px 0 4px;
+  color: #fff;
+  font-size: 32px;
+  line-height: 1.2;
+  font-weight: 600;
+}
+
+.meta {
+  margin: 0 0 32px;
+  color: rgb(255 255 255 / 0.55);
+  font-size: 14px;
+}
+
+h2 {
+  margin: 36px 0 8px;
+  color: #fff;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+p,
+li {
+  margin: 0 0 12px;
+}
+
+ul {
+  padding-left: 22px;
+}
+
+a {
+  color: #f5a35b;
+  text-underline-offset: 3px;
+}
+
+code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.08);
+  font-size: 14px;
+}
+
+footer {
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+  color: rgb(255 255 255 / 0.55);
+  font-size: 14px;
+}
