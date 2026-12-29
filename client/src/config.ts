@@ -16,9 +16,3 @@ function resolveBackendUrl(): string {
 export const BACKEND_URL = resolveBackendUrl();
 export const SOCKET_URL = BACKEND_URL;
 export const API_BASE_URL = `${BACKEND_URL}/api`;
-
-// Google OAuth client for the optional "Connect YouTube" (personal playlists).
-// A client ID is public by design; override per environment if needed.
-export const GOOGLE_CLIENT_ID =
-  (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() ||
-  "543147735312-2gptrbne7u2fudh99nqogs8ctfm6jl3p.apps.googleusercontent.com";

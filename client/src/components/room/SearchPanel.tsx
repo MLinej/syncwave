@@ -7,9 +7,8 @@ import TrackRow from "./TrackRow";
 import Segmented from "@/components/ui/Segmented";
 import { ClockIcon, CloseIcon, LinkIcon, SearchIcon, YouTubeIcon } from "@/components/ui/Icons";
 import { AddButton, Skeleton } from "./TrackActions";
-import MyYouTube from "./MyYouTube";
 
-type Source = "youtube" | "playlists" | "library";
+type Source = "youtube" | "library";
 const RECENT_KEY = "syncwave.recentSearches";
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -194,12 +193,11 @@ export default function SearchPanel() {
         value={source}
         onChange={setSource}
         options={[
-          { id: "youtube", label: "Search" },
-          { id: "playlists", label: "My YouTube" },
+          { id: "youtube", label: "YouTube" },
           { id: "library", label: "Library" },
         ]}
       />
-      {source === "youtube" ? <YouTubeSearch /> : source === "playlists" ? <MyYouTube /> : <LibraryList />}
+      {source === "youtube" ? <YouTubeSearch /> : <LibraryList />}
     </div>
   );
 }
