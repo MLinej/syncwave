@@ -1,6 +1,6 @@
 import type { Track } from "@/types";
 import { libraryColor } from "@/utils/artworkColor";
-import { MusicIcon } from "./Icons";
+import { MusicIcon, VideoIcon } from "./Icons";
 
 interface Props {
   track: Track | null | undefined;
@@ -24,7 +24,7 @@ export default function Artwork({ track, className = "size-12", rounded = "round
       className={`relative grid shrink-0 place-items-center overflow-hidden text-white/85 ${rounded} ${className}`}
       style={{ background: `linear-gradient(145deg, ${color}, color-mix(in srgb, ${color} 35%, #0a0a0c))` }}
     >
-      <MusicIcon size={iconSize} />
+      {track?.source === "video" ? <VideoIcon size={iconSize} /> : <MusicIcon size={iconSize} />}
     </div>
   );
 }

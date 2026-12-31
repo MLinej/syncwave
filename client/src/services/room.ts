@@ -96,6 +96,10 @@ export function reportTrackError(trackUid: string) {
   request("track:error", { trackUid }).catch(() => {});
 }
 
+export const shareVideo = (title: string, duration: number) => request<{ streamId: string }>("video:share", { title, duration });
+export const sendVideoSegment = (streamId: string, index: number, data: Uint8Array) =>
+  request<{ have: number[] }>("video:segment", { streamId, index, data });
+
 // --- connection lifecycle -------------------------------------------------
 function loadConfig() {
   fetchConfig()

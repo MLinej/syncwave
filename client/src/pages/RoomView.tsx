@@ -1,5 +1,7 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useIsHost, useMediaQuery, useRoom } from "@/state/selectors";
+import { useStore } from "@/state/store";
+import { localVideoStore } from "@/sync/localVideo";
 import SyncEngine from "@/sync/SyncEngine";
 import { useArtworkColors } from "@/utils/artworkColor";
 import { displayTrack } from "@/utils/format";
@@ -18,7 +20,13 @@ type Panel = "queue" | "search" | "people";
 export default function RoomView() {
   const r = useRoom();
   const isHost = useIsHost();
-  const desktop = useMediaQuery("(min-width: 1024px)");
+  // Going full screen can change the window's width. Swapping layouts then would
+  // rebuild the video and throw it straight back out, so hold the current one.
+  const wide = useMediaQuery("(min-width: 1024px)");
+  const fullscreen = useStore(localVideoStore, (s) => s.fullscreen);
+  const layout = useRef(wide);
+  if (!fullscreen) layout.current = wide;
+  const desktop = layout.current;
   const [panel, setPanel] = useState<Panel>("queue");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);

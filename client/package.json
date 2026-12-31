@@ -12,6 +12,7 @@
   "dependencies": {
     "dotenv": "^17.4.2",
     "framer-motion": "^12.42.2",
+    "mediabunny": "^1.66.8",
     "qrcode.react": "^4.2.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

@@ -31,7 +31,7 @@ const corsOrigin = (origin, callback) => {
 // Every playback change is scheduled this far in the future so each device
 // can receive it and pre-roll before the audible instant. Web Audio needs
 // very little; the YouTube embed needs more because play/seek are slower.
-const LEAD_MS = { library: 700, youtube: 1400 };
+const LEAD_MS = { library: 700, youtube: 1400, video: 1200 };
 const PAUSE_LEAD_MS = 250;
 // After a track change or a play request we wait for every online device to
 // report "ready", but never longer than this — one slow phone must not hold
@@ -54,6 +54,15 @@ const LIMITS = {
   name: 24,
   history: 25
 };
+
+// --- Shared video sound --------------------------------------------------
+// The host's video file never leaves their computer. Their browser sends its
+// sound as short segments, and we hold only a small window of them in memory
+// (~64 KB each) for the other devices to fetch.
+const SEGMENT_S = 4;
+const SEGMENT_MAX_BYTES = 72 * 1024;
+const SEGMENTS_KEPT = 40;
+const VIDEO_MAX_S = 6 * 3600;
 
 // Monotonic server clock (ms). Clients sync to this, so it must never jump
 // the way Date.now() can when the OS adjusts the wall clock.
@@ -148,6 +157,14 @@ app.get('/api/library', (req, res) => {
   res.json({ items: getLibrary() });
 });
 
+// The stream id is random and only ever sent to the room it belongs to.
+app.get('/api/stream/:streamId/:index', (req, res) => {
+  const data = streams.get(req.params.streamId)?.segments.get(Number(req.params.index));
+  res.set('Cache-Control', 'no-store');
+  if (!data) return res.status(404).end();
+  res.type('application/octet-stream').send(data);
+});
+
 app.get('/api/youtube/search', rateLimit(30, 60_000), async (req, res) => {
   try {
     res.json({ items: await searchYouTube(req.query.q) });
@@ -188,6 +205,8 @@ const io = new Server(server, {
 // ------------------------------------------------------------------------
 /** @type {Map<string, any>} */
 const rooms = new Map();
+/** Sound of shared videos: streamId -> { ownerId, count, segments: Map<index, Buffer> } */
+const streams = new Map();
 
 function generateRoomCode() {
   // No 0/O/1/I — codes get read aloud and typed on phones.
@@ -229,8 +248,13 @@ function clearTimer(room, name) {
 function deleteRoom(room) {
   Object.keys(room.timers).forEach((name) => clearTimer(room, name));
   room.members.forEach((m) => clearTimeout(m.removeTimer));
+  dropStream(room.current);
   rooms.delete(room.code);
   console.log(`[room ${room.code}] deleted`);
+}
+
+function dropStream(item) {
+  if (item?.track.source === 'video') streams.delete(item.track.streamId);
 }
 
 // Members are keyed internally by their secret clientId, which doubles as a
@@ -388,7 +412,9 @@ function seekPlayback(room, position) {
 function setCurrent(room, item, { autoplay, recordHistory = true }) {
   cancelPendingStart(room);
   clearTimer(room, 'end');
-  if (recordHistory && room.current && room.current !== item) {
+  // A shared video only exists while it's on screen, so it can't be replayed later.
+  if (room.current !== item) dropStream(room.current);
+  if (recordHistory && room.current && room.current !== item && room.current.track.source !== 'video') {
     room.history.push(room.current);
     if (room.history.length > LIMITS.history) room.history.shift();
   }
@@ -415,7 +441,7 @@ function advance(room, { ended = false } = {}) {
     return;
   }
   // Repeat all: the finished song goes to the back of the queue.
-  if (room.repeat === 'all' && room.current) {
+  if (room.repeat === 'all' && room.current && room.current.track.source !== 'video') {
     room.queue.push({ ...room.current, uid: uid() });
   }
   const next = room.queue.shift();
@@ -438,7 +464,7 @@ function previous(room) {
     return;
   }
   const prev = room.history.pop();
-  room.queue.unshift(room.current);
+  if (room.current.track.source !== 'video') room.queue.unshift(room.current);
   setCurrent(room, prev, { autoplay: true, recordHistory: false });
 }
 
@@ -494,6 +520,12 @@ function removeMember(room, memberId) {
     return;
   }
   if (room.hostId === memberId) reassignHost(room);
+  // The video was playing from this person's computer: it leaves with them.
+  if (streams.get(room.current?.track.streamId)?.ownerId === memberId) {
+    io.to(room.code).emit('room:notice', { message: `The video stopped because ${member.name} left` });
+    setCurrent(room, room.queue.shift() ?? null, { autoplay: false });
+    return;
+  }
   if (room.pendingStart && devicesStillLoading(room).length === 0) startPlayback(room);
   else broadcast(room);
 }
@@ -736,6 +768,45 @@ io.on('connection', (socket) => {
     const [item] = room.queue.splice(index, 1);
     setCurrent(room, item, { autoplay: true });
   }, { hostOnly: true });
+
+  // --- Shared video (sound only) ------------------------------------------
+  handle('video:share', ({ title, duration }, { room, member }) => {
+    const seconds = Number(duration);
+    if (!(seconds > 0 && seconds <= VIDEO_MAX_S)) throw new UserError('Videos can be up to 6 hours long');
+    const streamId = crypto.randomUUID();
+    streams.set(streamId, { ownerId: member.id, count: Math.ceil(seconds / SEGMENT_S), segments: new Map() });
+    const track = {
+      source: 'video',
+      id: `video:${streamId}`,
+      streamId,
+      title: String(title ?? '').trim().slice(0, 200) || 'Video',
+      artist: `Video on ${member.name}'s screen`,
+      duration: seconds,
+      thumbnail: null
+    };
+    // Starts paused, so the host can settle everyone before pressing play.
+    setCurrent(room, makeQueueItem(track, member), { autoplay: false });
+    return { streamId };
+  }, { hostOnly: true });
+
+  // Only the person who shared the video can send its sound, even if someone
+  // else has become host since. The reply lists what we hold.
+  handle('video:segment', ({ streamId, index, data }, { member }) => {
+    const stream = streams.get(streamId);
+    if (!stream || stream.ownerId !== member.id) throw new UserError('That video is no longer playing');
+    if (!Number.isInteger(index) || index < 0 || index >= stream.count) throw new UserError('Invalid segment');
+    if (!Buffer.isBuffer(data) || data.length === 0 || data.length > SEGMENT_MAX_BYTES) throw new UserError('Invalid segment');
+    stream.segments.set(index, data);
+    while (stream.segments.size > SEGMENTS_KEPT) {
+      // Drop whatever is furthest from here, but keep the opening for restarts.
+      let furthest = -1;
+      for (const i of stream.segments.keys()) {
+        if (i > 1 && (furthest < 0 || Math.abs(i - index) > Math.abs(furthest - index))) furthest = i;
+      }
+      stream.segments.delete(furthest);
+    }
+    return { have: [...stream.segments.keys()] };
+  });
 
   // --- Suggestions (everyone) ---------------------------------------------
   handle('suggest:add', ({ track }, { room, member }) => {

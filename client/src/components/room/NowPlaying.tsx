@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { useIsHost, useRoom } from "@/state/selectors";
+import { useIsHost, useMe, useRoom } from "@/state/selectors";
 import { setVolume, syncStore, useStore } from "@/state/store";
 import { usePlaybackPosition } from "@/sync/hooks";
 import { webAudio } from "@/sync/engines";
+import { localVideoStore, seekVideo } from "@/sync/localVideo";
 import * as room from "@/services/room";
 import { displayTrack, formatDuration } from "@/utils/format";
 import { hostnameUrlFor, isIpHost } from "@/utils/hostRedirect";
@@ -11,6 +12,8 @@ import { libraryColor } from "@/utils/artworkColor";
 import Artwork from "@/components/ui/Artwork";
 import Avatar from "@/components/ui/Avatar";
 import Slider from "@/components/ui/Slider";
+import OpenVideoButton from "./OpenVideoButton";
+import VideoStage from "./VideoStage";
 import {
   MuteIcon,
   NextIcon,
@@ -41,6 +44,9 @@ export function EqBars({ playing, className = "" }: { playing: boolean; classNam
 /** Cover with an ambient glow: a blurred copy of itself glowing behind it. */
 function Cover({ track, playing, showVideo, uid }: { track: Track; playing: boolean; showVideo: boolean; uid: string }) {
   const isYouTube = track.source === "youtube";
+  // Only the device that opened a shared video has its picture.
+  const videoUrl = useStore(localVideoStore, (s) => (s.streamId && s.streamId === track.streamId ? s.url : null));
+  const wide = isYouTube || !!videoUrl;
   const glow = track.thumbnail ? (
     <img src={track.thumbnail} alt="" className="absolute inset-0 size-full scale-110 object-cover opacity-40 blur-3xl" aria-hidden="true" />
   ) : (
@@ -53,10 +59,12 @@ function Cover({ track, playing, showVideo, uid }: { track: Track; playing: bool
       initial={{ opacity: 0, scale: 0.97 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.3, ease: EASE }}
-      className={`relative mx-auto ${isYouTube ? "w-[min(100%,calc(var(--art-size)*1.6))]" : "aspect-square w-[min(100%,var(--art-size))]"}`}
+      className={`relative mx-auto ${wide ? "w-[min(100%,calc(var(--art-size)*1.6))]" : "aspect-square w-[min(100%,var(--art-size))]"}`}
     >
       <div className="pointer-events-none absolute inset-0 translate-y-4">{glow}</div>
-      {isYouTube ? (
+      {videoUrl ? (
+        <VideoStage url={videoUrl} />
+      ) : isYouTube ? (
         // The YouTube iframe is docked over this slot. It must not scale or
         // breathe: the dock follows the slot's box every frame.
         <div
@@ -135,6 +143,8 @@ interface Props {
 export default function NowPlaying({ onGoToAdd, showVideo = true }: Props) {
   const r = useRoom();
   const isHost = useIsHost();
+  const me = useMe();
+  const localVideo = useStore(localVideoStore, (s) => s);
   const position = usePlaybackPosition();
   const sync = useStore(syncStore, (s) => s);
   const current = r.current;
@@ -161,6 +171,7 @@ export default function NowPlaying({ onGoToAdd, showVideo = true }: Props) {
         <button className="btn btn-primary mt-6 px-6" onClick={onGoToAdd}>
           <PlusIcon size={18} strokeWidth={2.25} /> {isHost ? "Add a song" : "Suggest a song"}
         </button>
+        {isHost && <OpenVideoButton className="btn-secondary mt-3 px-6">Play a video file</OpenVideoButton>}
       </div>
     );
   }
@@ -187,6 +198,14 @@ export default function NowPlaying({ onGoToAdd, showVideo = true }: Props) {
         ) : (
           sync.needsVideoTap && <p className="mt-3 text-center text-sm font-semibold text-accent">Tap the video once to join playback</p>
         ))}
+
+      {/* After a refresh the browser no longer has the file, so ask for it again. */}
+      {track.source === "video" && current.addedBy?.id === me && localVideo.streamId !== track.streamId && !localVideo.opening && (
+        <div className="mt-4 rounded-[16px] bg-danger/10 p-4 text-sm font-semibold text-danger">
+          This page was reloaded, so the video file has to be opened again.
+          {isHost && <OpenVideoButton className="btn-primary mt-3 w-full">Open the video again</OpenVideoButton>}
+        </div>
+      )}
 
       {sync.needsUnlock && (
         <button className="btn btn-accent mt-4 w-full" onClick={() => void webAudio.unlock()}>
@@ -215,7 +234,7 @@ export default function NowPlaying({ onGoToAdd, showVideo = true }: Props) {
           max={duration ?? 0}
           step={5}
           disabled={!isHost || !duration}
-          onCommit={room.seek}
+          onCommit={track.source === "video" ? (v) => void seekVideo(v) : room.seek}
           format={formatDuration}
           ariaLabel="Seek"
           ariaValueText={`${formatDuration(position)} of ${formatDuration(duration)}`}

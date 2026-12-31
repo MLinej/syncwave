@@ -76,6 +76,12 @@ export class WebAudioEngine {
     if (this.active) syncStore.set(patch);
   }
 
+  /** Shared output for the other Web Audio engine (shared-video sound). */
+  output(): { ctx: AudioContext; master: GainNode } {
+    const ctx = this.ensureContext();
+    return { ctx, master: this.master! };
+  }
+
   private ensureContext(): AudioContext {
     if (this.ctx) return this.ctx;
     const Ctor: AudioCtor = window.AudioContext ?? (window as unknown as { webkitAudioContext: AudioCtor }).webkitAudioContext;
@@ -315,7 +321,7 @@ export class WebAudioEngine {
   // --- clock mapping -------------------------------------------------------
 
   /** Context time whose sample reaches the speaker at local performance time `perfMs`. */
-  private ctxTimeAt(perfMs: number): number {
+  ctxTimeAt(perfMs: number): number {
     const ctx = this.ctx!;
     const ts = ctx.getOutputTimestamp?.();
     if (ts && ts.contextTime && ts.performanceTime) {

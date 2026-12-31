@@ -26,6 +26,7 @@ export default function Segmented<T extends string>({
         const active = o.id === value;
         return (
           <button
+            type="button"
             key={o.id}
             role="tab"
             aria-selected={active}

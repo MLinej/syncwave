@@ -3,8 +3,9 @@ import { appStore, syncStore, toast, useStore } from "@/state/store";
 import { useIsHost } from "@/state/selectors";
 import { BACKEND_URL } from "@/config";
 import * as room from "@/services/room";
-import { unlockAudio, webAudio, youtube } from "./engines";
-import { useYouTubeDock } from "./hooks";
+import { stream, unlockAudio, webAudio, youtube } from "./engines";
+import { positionNow, useYouTubeDock } from "./hooks";
+import { segmentSource } from "./localVideo";
 import type { EngineTarget } from "./webAudioEngine";
 
 const IDLE: EngineTarget = { status: "idle", position: 0, scheduleAt: null };
@@ -25,9 +26,11 @@ export default function SyncEngine() {
   // Before anything else reacts to the new track, hand status ownership over.
   webAudio.active = source === "library";
   youtube.active = source === "youtube";
+  stream.active = source === "video";
 
   // --- load the current track on the right engine ---------------------------
   useEffect(() => {
+    if (current?.track.source !== "video") stream.unload();
     if (!current) {
       webAudio.setTarget(IDLE);
       youtube.setTarget(IDLE);
@@ -35,7 +38,7 @@ export default function SyncEngine() {
       return;
     }
     const { track } = current;
-    syncStore.set({ engine: track.source === "youtube" ? "youtube" : "webaudio", status: "loading", driftMs: null, errorMessage: null });
+    syncStore.set({ engine: track.source === "youtube" ? "youtube" : track.source === "video" ? "stream" : "webaudio", status: "loading", driftMs: null, errorMessage: null });
 
     let cancelled = false;
     const fail = (message: string) => {
@@ -52,6 +55,13 @@ export default function SyncEngine() {
         .load(track.videoId)
         .then((duration) => !cancelled && room.reportTrackReady(current.uid, duration))
         .catch((err: Error) => fail(err.message || "Couldn't load this YouTube video"));
+    } else if (track.source === "video" && track.streamId) {
+      webAudio.setTarget(IDLE);
+      youtube.setTarget(IDLE);
+      stream
+        .load(segmentSource(track.streamId), track.duration ?? 0, positionNow(appStore.get().room?.playback))
+        .then(() => !cancelled && room.reportTrackReady(current.uid, track.duration))
+        .catch((err: Error) => err.message !== "superseded" && fail("Couldn't load the video's sound"));
     } else if (track.url) {
       youtube.setTarget(IDLE);
       webAudio
@@ -80,6 +90,7 @@ export default function SyncEngine() {
   useEffect(() => {
     if (source === "youtube") youtube.setTarget(target);
     else if (source === "library") webAudio.setTarget(target);
+    else if (source === "video") stream.setTarget(target);
   }, [target, source]);
 
   useEffect(() => {
@@ -89,6 +100,7 @@ export default function SyncEngine() {
 
   useEffect(() => {
     webAudio.setCalibration(calibrationMs);
+    stream.setCalibration(calibrationMs);
     youtube.setCalibration(calibrationMs);
   }, [calibrationMs]);
 
@@ -104,6 +116,7 @@ export default function SyncEngine() {
       // Leaving the room: go silent.
       webAudio.setTarget(IDLE);
       youtube.setTarget(IDLE);
+      stream.unload();
     };
   }, []);
 
@@ -114,6 +127,7 @@ export default function SyncEngine() {
       // Give the clock burst a moment before re-anchoring.
       setTimeout(() => {
         webAudio.resync();
+        stream.resync();
         youtube.resync();
       }, 600);
     };

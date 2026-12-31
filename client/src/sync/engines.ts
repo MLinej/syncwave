@@ -1,10 +1,12 @@
 import { WebAudioEngine } from "./webAudioEngine";
+import { StreamEngine } from "./streamEngine";
 import { YouTubeEngine } from "./youtubeEngine";
 
 // Engines are app-lifetime singletons: an unlocked AudioContext and a
 // YouTube player the user has tapped are both "earned" with a gesture, and
 // recreating them would make every device ask for another tap.
 export const webAudio = new WebAudioEngine();
+export const stream = new StreamEngine(webAudio);
 
 // The embed lives in one fixed element that is never re-parented (moving an
 // iframe in the DOM reloads it). It's positioned over whichever video slot
@@ -38,7 +40,7 @@ export const ytHost: HTMLDivElement = (() => {
 export const youtube = new YouTubeEngine(ytHost);
 
 // Dev-only handle for inspecting live engine state from the console.
-if (import.meta.env.DEV) Object.assign(window, { __syncwave: { webAudio, youtube } });
+if (import.meta.env.DEV) Object.assign(window, { __syncwave: { webAudio, stream, youtube } });
 
 /** Call from any click/tap handler: unlocks audio output on mobile browsers. */
 export function unlockAudio() {

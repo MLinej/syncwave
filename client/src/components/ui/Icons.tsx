@@ -249,3 +249,11 @@ export const ClockIcon = make(
     <path d="M12 7v5l3 2" />
   </>,
 );
+export const VideoIcon = make(
+  <>
+    <rect x="2.5" y="5" width="13" height="14" rx="2.5" />
+    <path d="m15.5 10.5 6-3.5v10l-6-3.5" />
+  </>,
+);
+export const ExpandIcon = make(<path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />);
+export const CollapseIcon = make(<path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" />);

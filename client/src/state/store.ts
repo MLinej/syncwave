@@ -80,7 +80,7 @@ export const syncStore = createStore({
   clockReady: false,
   offsetMs: 0,
   rttMs: 0,
-  engine: null as "webaudio" | "youtube" | null,
+  engine: null as "webaudio" | "youtube" | "stream" | null,
   status: "idle" as EngineStatus,
   driftMs: null as number | null,
   outputLatencyMs: null as number | null,

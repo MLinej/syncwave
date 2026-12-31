@@ -2,7 +2,7 @@ import Sheet from "@/components/ui/Sheet";
 import Slider from "@/components/ui/Slider";
 import { setCalibration, syncStore, useStore } from "@/state/store";
 import { clock } from "@/sync/clock";
-import { webAudio, youtube } from "@/sync/engines";
+import { stream, webAudio, youtube } from "@/sync/engines";
 import { RestartIcon } from "@/components/ui/Icons";
 import { SyncDot, useSyncStatus } from "./Header";
 
@@ -31,6 +31,7 @@ export default function SyncSheet({ open, onClose }: { open: boolean; onClose: (
     clock.resync();
     setTimeout(() => {
       webAudio.resync();
+      stream.resync();
       youtube.resync();
     }, 700);
   };
@@ -46,6 +47,8 @@ export default function SyncSheet({ open, onClose }: { open: boolean; onClose: (
               ? "YouTube player · continuous correction"
               : s.engine === "webaudio"
                 ? "Room library · sample-accurate playback"
+                : s.engine === "stream"
+                  ? "Shared video · sound sent from the host's computer"
                 : "No song loaded"}
           </div>
         </div>

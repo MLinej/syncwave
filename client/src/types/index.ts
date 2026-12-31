@@ -1,4 +1,4 @@
-export type TrackSource = "library" | "youtube";
+export type TrackSource = "library" | "youtube" | "video";
 
 export interface Track {
   id: string;
@@ -9,6 +9,7 @@ export interface Track {
   thumbnail: string | null;
   url?: string; // library tracks: path on the backend
   videoId?: string; // youtube tracks
+  streamId?: string; // shared videos: whose sound to fetch
 }
 
 export interface MemberRef {

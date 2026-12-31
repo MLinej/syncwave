@@ -5,10 +5,12 @@ import { appStore, readLocal, toast, useStore, writeLocal } from "@/state/store"
 import { fetchLibrary, isCompleteYouTubeLink, looksLikeYouTubeLink, resolveYouTube, searchYouTube } from "@/services/api";
 import TrackRow from "./TrackRow";
 import Segmented from "@/components/ui/Segmented";
-import { ClockIcon, CloseIcon, LinkIcon, SearchIcon, YouTubeIcon } from "@/components/ui/Icons";
+import { ClockIcon, CloseIcon, LinkIcon, SearchIcon, VideoIcon, YouTubeIcon } from "@/components/ui/Icons";
+import OpenVideoButton from "./OpenVideoButton";
+import { useIsHost } from "@/state/selectors";
 import { AddButton, Skeleton } from "./TrackActions";
 
-type Source = "youtube" | "library";
+type Source = "youtube" | "library" | "video";
 const RECENT_KEY = "syncwave.recentSearches";
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -182,8 +184,26 @@ function LibraryList() {
   return <ResultList items={items} />;
 }
 
+function VideoPicker() {
+  return (
+    <div className="flex flex-col items-center px-4 py-10 text-center">
+      <span className="grid size-12 place-items-center rounded-full bg-white/[0.06] text-ink">
+        <VideoIcon size={22} />
+      </span>
+      <p className="mt-4 text-base font-semibold">Play a video from this device</p>
+      <p className="mt-1 max-w-xs text-sm text-muted">
+        The picture stays on your screen and the sound plays on every phone in the room. MP4 files work best.
+      </p>
+      <OpenVideoButton className="btn-primary mt-6 px-6">Choose a video</OpenVideoButton>
+      <p className="mt-4 max-w-xs text-sm text-faint">It replaces what's playing now. Keep this tab open while it plays.</p>
+    </div>
+  );
+}
+
 export default function SearchPanel() {
-  const [source, setSource] = useState<Source>("youtube");
+  const isHost = useIsHost();
+  const [picked, setSource] = useState<Source>("youtube");
+  const source = picked === "video" && !isHost ? "youtube" : picked;
 
   return (
     <div className="px-4 pt-2 pb-6">
@@ -195,9 +215,10 @@ export default function SearchPanel() {
         options={[
           { id: "youtube", label: "YouTube" },
           { id: "library", label: "Library" },
+          ...(isHost ? [{ id: "video" as const, label: "Video" }] : []),
         ]}
       />
-      {source === "youtube" ? <YouTubeSearch /> : <LibraryList />}
+      {source === "youtube" ? <YouTubeSearch /> : source === "video" ? <VideoPicker /> : <LibraryList />}
     </div>
   );
 }
